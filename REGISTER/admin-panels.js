@@ -51,9 +51,9 @@ const S={
   heads:['Pertanyaan','Tipe','Status'],cols:f=>[esc(f.label),f.type,f.type==='section'?'-':f.required?'Wajib':'Opsional'],blank:{type:'text',required:true},
   before:v=>{v.k=slug(v.k||v.label)||'f'+Date.now()},
   fields:[{k:'label',l:'Label / Pertanyaan'},{k:'k',l:'Kunci data (huruf kecil, tanpa spasi; kosongkan = otomatis)'},{k:'type',l:'Tipe',t:'select',o:['text','tel','email','number','date','textarea','select','radio','checkbox','time','url','section']},{k:'help',l:'Keterangan tambahan',t:'textarea'},{k:'placeholder',l:'Placeholder'},{k:'big',l:'Judul besar (khusus tipe section)'},{k:'options',l:'Opsi pilihan (satu per baris; untuk select/radio)',t:'lines'},{k:'required',l:'Wajib diisi',t:'check'},{k:'other',l:'Tambah opsi "Yang lain:" (radio)',t:'check'},{k:'showIf',l:'Tampil hanya jika field lain bernilai tertentu (opsional)',t:'cond'}]},
- film:{title:'Kelola Film',get:KS.films,set:KS.saveFilms,el:'#p-film',check:'judul',single:'featured',
+ film:{onSave:(o,v)=>{if(o.stream&&v.stream!==o.stream)KS.delStream(o.stream);if(o.r2&&v.r2!==o.r2)KS.delR2(o.r2)},onDel:f=>{if(f.stream)KS.delStream(f.stream);if(f.r2)KS.delR2(f.r2)},title:'Kelola Film',get:KS.films,set:KS.saveFilms,el:'#p-film',check:'judul',single:'featured',
   heads:['Film','Kategori','Status'],cols:f=>[`<b>${esc(f.judul)}</b>${f.featured?' ⭐':''}<div class="text-xs text-gray-500">${esc(f.sekolah||'')}</div>`,esc(f.genre),f.status==='draft'?'Draft':'Aktif'],blank:{genre:'Drama',status:'aktif',crew:[]},
-  fields:[{k:'judul',l:'Judul'},{k:'sekolah',l:'Sekolah / Asal'},{k:'sutradara',l:'Sutradara'},{k:'talent',l:'Talent'},{k:'genre',l:'Kategori / Genre'},{k:'tahun',l:'Tahun'},{k:'durasi',l:'Durasi (mis. 15 menit)'},{k:'status',l:'Status',t:'select',o:['aktif','draft']},{k:'sinopsis',l:'Sinopsis',t:'textarea'},{k:'poster',l:'Poster / thumbnail (URL atau link Google Drive)'},{k:'trailerUrl',l:'Link trailer (Drive / YouTube)'},{k:'videoUrl',l:'Link film penuh (Drive / YouTube)'},{k:'crew',l:'Daftar kru (satu per baris, format "Jabatan: Nama")',t:'lines'},{k:'featured',l:'Jadikan film sorotan (hero)',t:'check'}]},
+  fields:[{k:'judul',l:'Judul'},{k:'sekolah',l:'Sekolah / Asal'},{k:'sutradara',l:'Sutradara'},{k:'talent',l:'Talent'},{k:'genre',l:'Kategori / Genre'},{k:'tahun',l:'Tahun'},{k:'durasi',l:'Durasi (mis. 15 menit)'},{k:'status',l:'Status',t:'select',o:['aktif','draft']},{k:'sinopsis',l:'Sinopsis',t:'textarea'},{k:'poster',l:'Poster / thumbnail (URL atau link Google Drive)'},{k:'trailerUrl',l:'Link trailer (Drive / YouTube)'},{k:'videoUrl',l:'Link film penuh (Drive / YouTube)'},{k:'r2',l:'Atau upload film langsung (MP4, disimpan di Cloudflare R2; link tayang kedaluwarsa)',t:'upload'},{k:'crew',l:'Daftar kru (satu per baris, format "Jabatan: Nama")',t:'lines'},{k:'featured',l:'Jadikan film sorotan (hero)',t:'check'}]},
  dok:{title:'Kelola Dokumentasi',get:KS.docs,set:KS.saveDocs,el:'#p-dok',check:'judul',
   heads:['Kegiatan','Tanggal','Link'],cols:d=>[`<b>${esc(d.judul)}</b>`,esc(d.tanggal),d.link?'✓':'-'],blank:{galeri:[]},
   fields:[{k:'judul',l:'Judul kegiatan'},{k:'tanggal',l:'Tanggal (teks, mis. 18 September 2026)'},{k:'ringkasan',l:'Cuplikan / highlight',t:'textarea'},{k:'cover',l:'Foto cover (URL atau link Drive)'},{k:'galeri',l:'Galeri mini (satu URL foto per baris)',t:'lines'},{k:'link',l:'Link dokumentasi lengkap (Drive / arsip)'}]}
@@ -62,13 +62,27 @@ const fin=(f,v)=>f.t==='check'?`<label class="flex items-center gap-2 font-bold 
  :`<label class="block text-sm font-bold text-gray-600 mb-1">${f.l}</label>`+(f.t==='textarea'||f.t==='lines'?`<textarea name="${f.k}" rows="${f.t==='lines'?5:3}" class="${C.in}">${esc(f.t==='lines'?(v||[]).join('\n'):v)}</textarea>`
  :f.t==='select'?`<select name="${f.k}" class="${C.in}">${f.o.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`
  :f.t==='cond'?`<div class="flex gap-2"><input name="ck" placeholder="kunci field, mis. peran" value="${esc(v?.k)}" class="${C.in}"><input name="cv" placeholder="bernilai, mis. FILMMAKER" value="${esc(v?.v)}" class="${C.in}"></div>`
+ :f.t==='upload'?`<input type="hidden" name="${f.k}" value="${esc(v)}"><input type="file" accept="video/*" data-up class="${C.in}"><p data-upst class="text-sm font-bold mt-1 ${v?'text-kocak-teal':'text-gray-400'}">${v?'✓ Video sudah terunggah. Pilih file lain untuk menggantinya.':'Belum ada video. Pakai MP4 (H.264) agar bisa diputar di semua browser; maksimum sekitar 5 GB.'}</p>`
  :`<input name="${f.k}" value="${esc(v)}" class="${C.in}">`);
+async function upload(inp,m){const f=inp.files[0];if(!f)return;
+ const st=m.querySelector('[data-upst]'),hid=m.querySelector('[name="r2"]'),say=(t,c)=>{st.className='text-sm font-bold mt-1 '+c;st.textContent=t};
+ m.dataset.busy=1;say('Menyiapkan unggahan…','text-gray-600');
+ try{const ext=(f.name.split('.').pop()||'mp4').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,4)||'mp4';
+  const {url,key}=await KS.r2Upload(ext);
+  await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Type',f.type||'video/mp4');
+   x.upload.onprogress=e=>e.lengthComputable&&say('Mengunggah '+Math.round(e.loaded/e.total*100)+'% … jangan tutup halaman ini','text-gray-600');
+   x.onload=()=>x.status<300?ok():no(new Error('R2 menolak unggahan ('+x.status+'). Cek CORS bucket.'));
+   x.onerror=()=>no(new Error('Gagal terhubung ke R2. Cek CORS bucket.'));x.send(f)});
+  hid.value=key;say('✓ Terunggah. Klik Simpan.','text-kocak-teal')}
+ catch(e){say('Gagal: '+e.message,'text-red-500')}
+ delete m.dataset.busy}
 function readForm(sch,m,old){const o={...old},g=n=>m.querySelector(`[name="${n}"]`);
  sch.forEach(f=>{if(f.t==='check')o[f.k]=g(f.k).checked;else if(f.t==='lines')o[f.k]=g(f.k).value.split('\n').map(s=>s.trim()).filter(Boolean);
  else if(f.t==='cond'){const k=g('ck').value.trim(),v=g('cv').value.trim();o[f.k]=k&&v?{k,v}:undefined}else o[f.k]=g(f.k).value.trim()});return o}
 function edit(n,i){const s=S[n],L=s.get(),o=i<0?{id:Date.now(),...s.blank}:L[i];
  const m=modal(`<h3 class="font-display text-2xl text-kocak-red mb-4">${i<0?'Tambah':'Edit'} Data</h3><form class="space-y-3">${s.fields.map(f=>`<div>${fin(f,o[f.k])}</div>`).join('')}<div class="flex gap-2 justify-end pt-2"><button type="button" data-x class="${C.b3}">Batal</button><button class="${C.b1}">Simpan</button></div></form>`);
- m.querySelector('form').onsubmit=e=>{e.preventDefault();const v=readForm(s.fields,m,o);
+ m.querySelectorAll('[data-up]').forEach(x=>x.onchange=()=>upload(x,m));
+ m.querySelector('form').onsubmit=e=>{e.preventDefault();if(m.dataset.busy)return alert('Tunggu unggahan video selesai.');const v=readForm(s.fields,m,o);if(s.onSave)s.onSave(o,v);
   if(!v[s.check])return alert('Kolom "'+s.check+'" wajib diisi.');
   if(s.before)s.before(v);if(s.single&&v[s.single])L.forEach(x=>x[s.single]=false);
   i<0?L.push(v):L[i]=v;s.set(L);m.remove();crud(n)}}
@@ -77,7 +91,7 @@ function crud(n){const s=S[n],P=$(s.el),L=s.get();
  <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-gray-200"><tr>${['#',...s.heads,'Aksi'].map(h=>`<th class="p-3 font-bold text-gray-600">${h}</th>`).join('')}</tr></thead><tbody class="divide-y">${L.map((x,i)=>`<tr class="hover:bg-kocak-bg/50"><td class="p-3 text-gray-400">${i+1}</td>${s.cols(x).map(c=>`<td class="p-3">${c}</td>`).join('')}<td class="p-3 whitespace-nowrap">${s.order?`<button data-a="up" data-i="${i}" class="${C.b3}">↑</button> <button data-a="dn" data-i="${i}" class="${C.b3}">↓</button> `:''}<button data-a="edit" data-i="${i}" class="${C.b2}">Edit</button> <button data-a="del" data-i="${i}" class="${C.b1}">Hapus</button></td></tr>`).join('')||'<tr><td colspan="9" class="p-6 text-center text-gray-400">Belum ada data</td></tr>'}</tbody></table></div></div>`;
  P.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,i=+b.dataset.i;
   if(a==='add')edit(n,-1);else if(a==='edit')edit(n,i);
-  else if(a==='del'){if(confirm('Hapus data ini?')){L.splice(i,1);s.set(L);crud(n)}}
+  else if(a==='del'){if(confirm('Hapus data ini? (video di Cloudflare ikut dihapus)')){s.onDel&&s.onDel(L[i]);L.splice(i,1);s.set(L);crud(n)}}
   else if(a==='reset'){if(confirm('Kembalikan form ke susunan default?')){s.reset();crud(n)}}
   else{const j=a==='up'?i-1:i+1;if(L[j]){[L[i],L[j]]=[L[j],L[i]];s.set(L);crud(n)}}};
  lucide.createIcons()}

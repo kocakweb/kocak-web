@@ -8,6 +8,25 @@ const U = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const T = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const DEFAULT_FIELDS = [{k:'peran',label:'Peran',required:true},{k:'judul_film',label:'Judul film',required:true,showIf:1},{k:'nama',label:'Nama',required:true},{k:'instansi',label:'Instansi',required:true},{k:'telepon',label:'Telepon',required:true},{k:'medsos',label:'Media sosial',required:true}];
 
+const CF = `https://api.cloudflare.com/client/v4/accounts/${process.env.CF_ACCOUNT_ID}/stream`;
+const CFH = { Authorization: 'Bearer ' + process.env.CF_API_TOKEN };
+const noCF = () => !process.env.CF_ACCOUNT_ID || !process.env.CF_API_TOKEN || !process.env.CF_CUSTOMER_CODE;
+
+const R2 = () => ({ id: process.env.R2_ACCOUNT_ID, ak: process.env.R2_ACCESS_KEY_ID, sk: process.env.R2_SECRET_ACCESS_KEY, bk: process.env.R2_BUCKET });
+const noR2 = () => Object.values(R2()).some(v => !v);
+const hmac = (k, s) => crypto.createHmac('sha256', k).update(s).digest();
+// URL bertanda tangan (AWS SigV4, query-string) untuk R2: akses sementara tanpa membocorkan kunci rahasia
+const sigv4 = ({ method, host, path, expires, ak, sk, region, now = new Date() }) => {
+  const d = now.toISOString().replace(/[-:]|\.\d{3}/g, ''), day = d.slice(0, 8), scope = `${day}/${region}/s3/aws4_request`;
+  const q = { 'X-Amz-Algorithm': 'AWS4-HMAC-SHA256', 'X-Amz-Credential': `${ak}/${scope}`, 'X-Amz-Date': d, 'X-Amz-Expires': String(expires), 'X-Amz-SignedHeaders': 'host' };
+  const qs = Object.keys(q).sort().map(k => `${encodeURIComponent(k)}=${encodeURIComponent(q[k])}`).join('&');
+  const canon = [method, path, qs, `host:${host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const sts = ['AWS4-HMAC-SHA256', d, scope, crypto.createHash('sha256').update(canon).digest('hex')].join('\n');
+  const key = hmac(hmac(hmac(hmac('AWS4' + sk, day), region), 's3'), 'aws4_request');
+  return `https://${host}${path}?${qs}&X-Amz-Signature=${hmac(key, sts).toString('hex')}`;
+};
+const presign = (method, key, expires) => { const c = R2(); return sigv4({ method, host: `${c.id}.r2.cloudflarestorage.com`, path: `/${c.bk}/${key}`, expires, ak: c.ak, sk: c.sk, region: 'auto' }); };
+
 const redis = async (...c) => {
   const r = await fetch(U, { method: 'POST', headers: { Authorization: 'Bearer ' + T }, body: JSON.stringify(c) });
   const j = await r.json(); if (j.error) throw new Error(j.error); return j.result;
@@ -75,6 +94,56 @@ module.exports = async (req, res) => {
       return res.status(500).json({ error: 'Gagal membuat kode unik' });
     }
 
+    if (a === 'tus') {                        // admin: minta URL upload satu-kali ke Cloudflare Stream (tus, file besar OK)
+      if (!authed(req)) return res.status(401).json({ error: 'Sesi habis' });
+      if (noCF()) return res.status(500).json({ error: 'Cloudflare Stream belum diatur (CF_ACCOUNT_ID, CF_API_TOKEN, CF_CUSTOMER_CODE)' });
+      const b64 = s => Buffer.from(String(s)).toString('base64');
+      const nm = /filename (\S+)/.exec(req.headers['upload-metadata'] || '');
+      const meta = ['maxDurationSeconds ' + b64(7200), 'requiresignedurls', 'name ' + (nm ? nm[1] : b64('film-kocak'))];
+      if (process.env.ALLOWED_ORIGINS) meta.push('allowedorigins ' + b64(process.env.ALLOWED_ORIGINS));
+      const r = await fetch(CF + '?direct_user=true', { method: 'POST', headers: { ...CFH, 'Tus-Resumable': '1.0.0', 'Upload-Length': req.headers['upload-length'], 'Upload-Metadata': meta.join(',') } });
+      const loc = r.headers.get('location');
+      if (!loc) return res.status(502).json({ error: 'Cloudflare menolak permintaan upload (' + r.status + ')' });
+      res.setHeader('Location', loc); res.setHeader('Tus-Resumable', '1.0.0');
+      res.setHeader('X-Video-Uid', (loc.match(/[0-9a-f]{32}/) || [''])[0]);
+      return res.status(201).end();
+    }
+
+    if (a === 'r2up') {                       // admin: URL upload sementara (PUT) langsung ke R2
+      if (!authed(req)) return res.status(401).json({ error: 'Sesi habis' });
+      if (noR2()) return res.status(500).json({ error: 'R2 belum diatur (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET)' });
+      const ext = /^[a-z0-9]{2,4}$/.test(req.query.ext || '') ? req.query.ext : 'mp4';
+      const key = `films/${crypto.randomBytes(8).toString('hex')}.${ext}`;
+      return res.json({ key, url: presign('PUT', key, 7200) });
+    }
+
+    if (a === 'play') {                       // publik: link tayang sementara dibuat per permintaan
+      if (!(await limit(req, 'play', 60, 3600))) return res.status(429).json({ error: 'Terlalu banyak permintaan, coba lagi nanti' });
+      const f = ((await jget('kocak:films')) || []).find(x => String(x.id) === String(req.query.id) && x.status !== 'draft' && (x.r2 || x.stream));
+      if (!f) return res.status(404).json({ error: 'Film tidak ditemukan' });
+      if (f.r2) {
+        if (noR2()) return res.status(500).json({ error: 'R2 belum diatur' });
+        return res.json({ video: presign('GET', f.r2, 3 * 3600) });   // berlaku 3 jam
+      }
+      if (noCF()) return res.status(500).json({ error: 'Cloudflare Stream belum diatur' });
+      const r = await fetch(`${CF}/${f.stream}/token`, { method: 'POST', headers: { ...CFH, 'Content-Type': 'application/json' }, body: JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 6 * 3600 }) });
+      const j = await r.json();
+      if (!j.success) return res.status(502).json({ error: 'Gagal membuat token tayang' });
+      return res.json({ src: `https://customer-${process.env.CF_CUSTOMER_CODE}.cloudflarestream.com/${j.result.token}/iframe?autoplay=true&primaryColor=%23cc5b43` });
+    }
+
+    if (a === 'delstream') {                  // admin: hapus video di Cloudflare (supaya biaya penyimpanan berhenti)
+      if (!authed(req)) return res.status(401).json({ error: 'Sesi habis' });
+      if (b.r2) {                             // hapus file film di R2
+        if (noR2() || !/^films\/[0-9a-f]{16}\.[a-z0-9]{2,4}$/.test(b.r2)) return res.status(400).json({ error: 'Kunci file tidak valid' });
+        await fetch(presign('DELETE', b.r2, 60), { method: 'DELETE' });
+        return res.json({ ok: true });
+      }
+      if (!/^[0-9a-f]{32}$/.test(b.uid || '')) return res.status(400).json({ error: 'ID video tidak valid' });
+      await fetch(`${CF}/${b.uid}`, { method: 'DELETE', headers: CFH });
+      return res.json({ ok: true });
+    }
+
     if (a === 'lookup') {                     // ambil kembali tiket: SEMUA field verifikasi harus cocok
       if (!(await limit(req, 'lk', 15, 3600))) return res.status(429).json({ error: 'Terlalu banyak percobaan, coba lagi nanti' });
       const meta = (await jget('kocak:meta')) || {}, d = b.data || {};
@@ -104,3 +173,4 @@ module.exports = async (req, res) => {
     res.status(404).json({ error: 'Aksi tidak dikenal' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 };
+module.exports.sigv4 = sigv4; // diekspor hanya untuk pengujian
