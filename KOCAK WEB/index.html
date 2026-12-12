@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KOCAK - Konco Cinema Akrab</title>
+    
+    <link rel="icon" type="image/png" sizes="16x16" href="favicon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas untuk mengubah HTML ke Gambar -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="kocak-store.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        kocak: {
+                            bg: '#f5f1e7',
+                            red: '#cc5b43',
+                            teal: '#7cb7a6',
+                            dark: '#1a1816',
+                            darkBg: '#24211e'
+                        }
+                    },
+                    fontFamily: {
+                        display: ['"Fredoka One"', 'cursive'],
+                        body: ['"Nunito"', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Mematikan interaksi klik pada trailer Drive agar tidak bisa di-pop-out atau di-pause manual */
+        .no-interaction {
+            pointer-events: none;
+        }
+
+        body {
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fadeIn {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        .film-strip {
+            background-image: repeating-linear-gradient(
+                to right,
+                transparent,
+                transparent 24px,
+                #cc5b43 24px,
+                #cc5b43 28px
+            );
+        }
+        
+/* Modal Backdrops */
+#modal-backdrop, #video-backdrop, #text-modal-backdrop {
+    backdrop-filter: blur(4px);
+}
+    </style>
+</head>
+<body class="bg-kocak-bg font-body text-gray-800 antialiased" id="main-body">
+
+    <!-- Template Tersembunyi untuk Gambar Share -->
+<div id="share-template" class="fixed -left-[9999px] bg-kocak-bg w-[1080px] h-[1920px] flex flex-col items-center justify-center border-[24px] border-kocak-red p-16" style="font-family: 'Fredoka One', cursive;">
+    <!-- Logo KOCAK -->
+    <img src="KOCAK_logo.png" alt="KOCAK" class="h-32 mb-12 object-contain">
+    
+    <!-- Poster Film -->
+    <div class="relative w-full max-w-[800px] aspect-[2/3] rounded-3xl overflow-hidden shadow-2xl border-8 border-kocak-teal mb-12">
+        <img id="share-poster" src="" class="w-full h-full object-cover">
+    </div>
+    
+    <!-- Judul Film -->
+    <h1 id="share-title" class="text-7xl text-kocak-red text-center mb-6 drop-shadow-sm"></h1>
+    <p class="font-body text-4xl text-gray-700 font-bold text-center">Tonton sekarang di Web KOCAK!</p>
+</div>
+
+<nav id="navbar" class="sticky top-0 z-40 bg-kocak-bg border-b-4 border-kocak-red shadow-md transition-colors duration-500">
+        <div class="max-w-6xl mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                
+                <!-- Logo -->
+                <div class="flex items-center space-x-2 cursor-pointer" onclick="switchTab('pengenalan')">
+                    <img src="KOCAK_logo 02.png" alt="Logo KOCAK" class="w-auto h-9 object-contain">
+                    <span class="font-display text-2xl text-kocak-red tracking-wider mt-1">KOCAK</span>
+                </div>
+                
+                <!-- Wadah Tombol (Pindah ke Bawah di HP, Tetap di Atas di PC) -->
+                <div id="nav-menu" class="fixed bottom-0 left-0 w-full bg-kocak-bg border-t-4 border-kocak-red flex justify-around p-2 z-50 transition-colors duration-500 shadow-[0_-4px_10px_rgba(0,0,0,0.1)] sm:static sm:w-auto sm:border-t-0 sm:bg-transparent sm:flex sm:space-x-4 sm:p-0 sm:shadow-none">
+                    
+                    <button onclick="switchTab('pengenalan')" id="tab-pengenalan" class="nav-btn flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto py-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-md font-bold transition-colors bg-kocak-teal text-white">
+                        <i data-lucide="home" class="w-6 h-6 sm:w-4 sm:h-4 sm:mr-2 mb-1 sm:mb-0"></i>
+                        <span class="text-[11px] sm:text-base leading-none">Pengenalan</span>
+                    </button>
+                    
+                    <button onclick="switchTab('screening')" id="tab-screening" class="nav-btn flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto py-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-md font-bold transition-colors text-kocak-red hover:bg-kocak-red/10">
+                        <i data-lucide="camera" class="w-6 h-6 sm:w-4 sm:h-4 sm:mr-2 mb-1 sm:mb-0"></i>
+                        <span class="text-[11px] sm:text-base leading-none">Jejak Screening</span>
+                    </button>
+                    
+                    <button onclick="switchTab('koleksi')" id="tab-koleksi" class="nav-btn flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto py-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-md font-bold transition-colors text-kocak-red hover:bg-kocak-red/10">
+                        <i data-lucide="clapperboard" class="w-6 h-6 sm:w-4 sm:h-4 sm:mr-2 mb-1 sm:mb-0"></i>
+                        <span class="text-[11px] sm:text-base leading-none">Koleksi Film</span>
+                    </button>
+                    
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Tambahkan pb-24 di HP agar konten paling bawah tidak tertutup menu -->
+    <main class="w-full min-h-screen pb-24 sm:pb-0">
+
+    <main class="w-full min-h-screen">
+        
+        <!-- Halaman Pengenalan -->
+        <section id="sec-pengenalan" class="animate-fadeIn max-w-5xl mx-auto py-12 px-4 space-y-16">
+            <div class="text-center space-y-6">
+                <h1 class="font-display text-5xl md:text-7xl text-kocak-red drop-shadow-sm uppercase">Selamat Datang</h1>
+                <div class="inline-block bg-kocak-teal text-white font-display text-3xl md:text-5xl px-8 py-3 rounded-full transform -rotate-2">
+                    KOCAK
+                </div>
+                <p class="font-display text-2xl text-kocak-red tracking-widest mt-4">KONCO CINEMA AKRAB</p>
+                <!-- Tombol Open Submission Hero -->
+    <div class="pt-4">
+        <a href="https://forms.gle/cW5Cg8JSLo5mneRq8" target="_blank" class="inline-flex items-center px-8 py-4 rounded-full font-display text-xl transition-all bg-kocak-red text-white hover:bg-[#a64733] shadow-lg hover:shadow-xl hover:-translate-y-1">
+            <i data-lucide="film" class="w-6 h-6 mr-3"></i>
+            Open Submission
+        </a>
+    </div>
+            </div>
+
+            <div class="w-full h-8 border-y-4 border-kocak-red film-strip"></div>
+
+            
+<div class="grid md:grid-cols-2 gap-12 items-center">
+    
+    <!-- Card Sejarah -->
+    <div onclick="openTextModal('sejarah')" class="cursor-pointer bg-kocak-red text-kocak-bg p-10 rounded-3xl shadow-xl transform rotate-1 hover:rotate-0 hover:scale-105 transition-all duration-300 flex justify-center items-center min-h-[180px]">
+        <h2 class="font-display text-4xl md:text-5xl drop-shadow-sm">Sejarah</h2>
+    </div>
+
+    <!-- Card Tujuan -->
+    <div onclick="openTextModal('tujuan')" class="cursor-pointer bg-kocak-red text-kocak-bg p-10 rounded-3xl shadow-xl transform -rotate-1 hover:rotate-0 hover:scale-105 transition-all duration-300 flex justify-center items-center min-h-[180px]">
+        <h2 class="font-display text-4xl md:text-5xl drop-shadow-sm">Tujuan</h2>
+    </div>
+    
+    <!-- Card Visi -->
+    <div onclick="openTextModal('visi')" class="cursor-pointer bg-kocak-teal text-white p-10 rounded-3xl shadow-xl transform -rotate-1 hover:rotate-0 hover:scale-105 transition-all duration-300 flex justify-center items-center min-h-[180px]">
+        <h2 class="font-display text-4xl md:text-5xl drop-shadow-sm">Visi Kami</h2>
+    </div>
+
+    <!-- Card Misi -->
+    <div onclick="openTextModal('misi')" class="cursor-pointer border-4 border-kocak-red p-10 rounded-3xl shadow-lg bg-kocak-bg transform rotate-1 hover:rotate-0 hover:scale-105 transition-all duration-300 flex justify-center items-center min-h-[180px]">
+        <h2 class="font-display text-4xl md:text-5xl text-kocak-red drop-shadow-sm">Misi Kami</h2>
+    </div>
+
+</div>
+            </div>
+        </section>
+
+<!-- Halaman Jejak Screening KOCAK -->
+<section id="sec-screening" class="hidden animate-fadeIn max-w-6xl mx-auto py-12 px-4 space-y-12">
+    <div class="text-center space-y-4">
+        <h2 class="font-display text-4xl md:text-5xl text-kocak-teal">Jejak Screening KOCAK</h2>
+        <p class="font-body text-lg font-medium text-gray-700 max-w-2xl mx-auto">
+            KOCAK menjadi wadah dan ruang kolaborasi untuk Pelajar Film Jogyakarta. Jejak digital yang kami tinggalkan, untuk mencetak ingatan.
+        </p>
+    </div>
+
+    <!-- Grid Foto Dokumentasi (Gunakan kode grid dokumentasi full dari perbaikan sebelumnya di sini) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6" id="dokumentasi-container">
+        
+        <!-- Kartu dokumentasi dinamis (dikelola dari Admin) -->
+        <div id="docs-dynamic" class="contents"></div>
+
+<!-- Kotak Sampai Jumpa & Countdown -->
+<div class="group relative h-full min-h-[220px] rounded-3xl overflow-hidden shadow-lg border-4 border-kocak-teal bg-kocak-bg flex flex-col items-center justify-center p-4 lg:p-6 text-center transition-transform hover:scale-105 duration-300">
+    
+    <!-- Ikon Clapper dan Kamera -->
+    <div class="flex space-x-4 mb-3 text-kocak-teal">
+        <i data-lucide="clapperboard" class="w-6 h-6 lg:w-8 lg:h-8"></i>
+        <i data-lucide="camera" class="w-6 h-6 lg:w-8 lg:h-8"></i>
+    </div>
+
+    <!-- Tempat Countdown Hari -->
+    <div id="countdown-temu3" class="mb-2">
+        <span id="cd-hari-temu3" class="font-display text-4xl lg:text-5xl text-kocak-teal leading-none">00</span>
+        <span class="font-body text-[10px] sm:text-xs font-bold text-gray-500 uppercase block mt-1">Hari Lagi</span>
+    </div>
+    
+    <!-- Teks Ucapan -->
+    <h3 id="teks-temu3" class="font-display text-base sm:text-lg lg:text-xl text-kocak-red drop-shadow-sm leading-snug">
+        Sampai Jumpa di<br>TEMU KOCAK #3 👋
+    </h3>
+    
+</div>
+    </div>
+</section>
+
+<!-- Halaman Koleksi Film -->
+        <section id="sec-koleksi" class="hidden animate-fadeIn w-full pb-20">
+            <!-- Hero Film -->
+            <div id="hero-film" class="relative h-[60vh] md:h-[70vh] w-full">
+                <!-- Diisi via JS -->
+            </div>
+
+            <!-- Carousel Kategori -->
+            <div class="px-8 md:px-16 -mt-8 relative z-10 space-y-12">
+                <div>
+                    <h2 class="font-display text-3xl mb-6 text-kocak-teal drop-shadow-md">Rilis Terbaru</h2>
+                    <div id="carousel-terbaru" class="flex overflow-x-auto space-x-6 pb-8 hide-scrollbar scroll-smooth">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <div>
+                    <h2 class="font-display text-3xl mb-6 text-kocak-red drop-shadow-md">Drama</h2>
+                    <div id="carousel-drama" class="flex overflow-x-auto space-x-6 pb-8 hide-scrollbar scroll-smooth">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer id="main-footer" class="py-12 px-4 transition-colors duration-500 bg-kocak-bg border-t-4 border-kocak-red/20 text-kocak-red">
+        <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
+            <!-- Brand -->
+            <div class="space-y-4">
+<div class="flex items-center space-x-2">
+    <img src="KOCAK_logo.png" alt="Logo KOCAK" class="w-auto h-8 object-contain">
+    <span class="font-display text-2xl tracking-wider mt-1">KOCAK</span>
+</div>
+                <p class="font-bold opacity-80">KOnco Cinema AKrab.<br>Dari Pelajar untuk Pelajar Jogjakarta</p>
+            </div>
+
+            <!-- Lokasi -->
+            <div>
+                <h3 class="font-display text-xl mb-4">Lokasi Basecamp</h3>
+                <div class="flex items-start space-x-2 opacity-80 font-bold">
+                    <i data-lucide="map-pin" class="w-5 h-5 flex-shrink-0 mt-0.5"></i>
+                    <p>Jl. Nyi Pembayun No.20, RT.22/RW.05, Prenggan, Kec. Kotagede, Kota Yogyakarta, Daerah Istimewa Yogyakarta 55172</p>
+                </div>
+            </div>
+
+            <!-- Jejaring -->
+            <div>
+                <h3 class="font-display text-xl mb-4">Jejaring Komunitas</h3>
+                <ul class="space-y-2 opacity-80 font-bold">
+                    <li><a href="#" class="hover:text-kocak-teal transition-colors flex items-center"><i data-lucide="" class="w-4 h-4 mr-2"></i> Community Forum Jogja-NETPAC Asian Film Festival</a></li>
+                    <li><a href="#" class="hover:text-kocak-teal transition-colors flex items-center"><i data-lucide="" class="w-4 h-4 mr-2"></i> KOnco Cinema AKrab</a></li>
+                </ul>
+            </div>
+
+            <!-- Hubungi Kami -->
+            <div>
+                <h3 class="font-display text-xl mb-4">Hubungi Kami</h3>
+                <ul class="space-y-2 opacity-80 font-bold">
+                    <li class="flex items-center"><i data-lucide="mail" class="w-4 h-4 mr-2"></i> koncocinemaakrab@gmail.com</li>
+                </ul>
+            </div>
+        </div>
+        <div class="text-center pt-8 border-t-2 border-current/10 font-bold">
+            <p>© 2026 KOnco Cinema AKrab. All rights reserved.</p>
+        </div>
+    </footer>
+
+<!-- Modal Detail Film -->
+    <div id="modal-backdrop" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 hidden opacity-0 transition-opacity duration-300">
+        <!-- Tambahkan max-h-[90vh] agar modal tidak bablas ke bawah layar HP -->
+        <div id="modal-content" class="bg-kocak-bg rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl relative border-4 border-kocak-red flex flex-col md:flex-row transform scale-95 transition-transform duration-300">
+            
+            <button onclick="closeModal()" class="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 bg-kocak-red text-white p-2 rounded-full hover:bg-kocak-teal transition-colors shadow-md">
+                <i data-lucide="x" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+            </button>
+
+<!-- Area Media (Poster atau Video Trailer) -->
+            <!-- Tambahkan overflow-hidden agar iframe yang di-scale tidak keluar batas -->
+            <div class="w-full md:w-1/2 relative h-56 sm:h-64 md:h-auto shrink-0 bg-black overflow-hidden group">
+                <!-- Fallback Poster (disembunyikan jika ada trailer) -->
+                <img id="modal-poster" src="" alt="Poster" class="w-full h-full object-cover absolute inset-0 transition-opacity duration-500" />
+                
+                <!-- Iframe Trailer, ditambahkan class no-interaction dan scale-110 -->
+                <!-- scale-110 membuat video sedikit membesar, mendorong tombol lepas ke luar batas tampilan -->
+                <iframe id="modal-trailer" class="absolute inset-0 w-full h-full border-0 hidden no-interaction transform scale-110" src="" allow="autoplay; fullscreen" allowfullscreen></iframe>
+                
+                <!-- Tameng transparan agar iframe benar-benar tidak bisa disentuh kursor -->
+                <div class="absolute inset-0 z-10 hidden" id="trailer-shield"></div>
+
+                <div class="absolute inset-0 z-20 bg-gradient-to-t from-black/80 to-transparent md:hidden pointer-events-none"></div>
+            </div>
+
+            <!-- Padding dikurangi di HP (p-5), flex-col agar tombol menempel di bawah -->
+            <div class="w-full md:w-1/2 p-5 sm:p-8 md:p-10 overflow-y-auto text-gray-800 flex flex-col">
+                <h2 id="modal-title" class="font-display text-3xl sm:text-4xl text-kocak-red mb-2 leading-none"></h2>
+                
+                <div class="flex flex-wrap gap-2 mb-3 mt-1 sm:mt-2">
+                    <span id="modal-genre" class="bg-kocak-teal text-white px-2 py-1 sm:px-3 sm:py-1 rounded-full text-xs sm:text-sm font-bold shadow-sm"></span>
+                    <span id="modal-sekolah" class="bg-kocak-red/10 text-kocak-red border border-kocak-red px-2 py-1 sm:px-3 sm:py-1 rounded-full text-xs sm:text-sm font-bold shadow-sm"></span>
+                </div>
+
+                <p id="modal-sinopsis" class="font-body text-sm sm:text-lg leading-relaxed mb-5 font-medium"></p>
+
+                <div class="space-y-4 mb-4 flex-grow">
+                    <!-- Sutradara -->
+                    <div>
+                        <span class="text-kocak-teal font-display text-base sm:text-xl block mb-1">Sutradara</span>
+                        <p id="modal-sutradara" class="font-body text-sm sm:text-base font-bold text-kocak-red"></p>
+                    </div>
+                    
+                    <!-- Talent -->
+                    <div>
+                        <span class="text-kocak-teal font-display text-base sm:text-xl block mb-1">Talent</span>
+                        <p id="modal-talent" class="font-body text-sm sm:text-base font-bold text-gray-700"></p>
+                    </div>
+                    
+                    <!-- Daftar Kru -->
+                    <div>
+                        <span class="text-kocak-teal font-display text-base sm:text-xl block mb-2">Daftar Kru</span>
+                        <!-- Tinggi scroll kru sedikit disesuaikan di HP -->
+                        <ul id="modal-crew" class="font-body font-medium space-y-1.5 max-h-24 sm:max-h-48 overflow-y-auto pr-3 border-l-2 border-kocak-red/20 pl-3"></ul>
+                    </div>
+                </div>
+
+                <!-- Tombol aksi, mt-auto membuatnya selalu berada di bawah -->
+                <div class="flex gap-2 sm:gap-4 mt-auto pt-3 border-t-2 border-kocak-red/10 shrink-0">
+                    <button id="btn-tonton" class="flex-1 bg-kocak-red hover:bg-[#a64733] text-white font-display text-sm sm:text-xl py-3 sm:py-4 rounded-xl flex items-center justify-center transition-colors shadow-lg">
+                        <i data-lucide="play" class="w-5 h-5 sm:w-6 sm:h-6 mr-1 sm:mr-2 fill-current"></i>
+                        Tonton
+                    </button>
+                    <button id="btn-share" class="bg-kocak-teal hover:bg-[#5a9a88] text-white px-4 sm:px-6 py-3 sm:py-4 rounded-xl flex items-center justify-center transition-colors shadow-lg">
+                        <i data-lucide="share-2" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Video Player Modal -->
+    <div id="video-backdrop" class="fixed inset-0 z-[60] flex items-center justify-center p-2 bg-black/95 hidden opacity-0 transition-opacity duration-300">
+        <div class="relative w-full max-w-5xl aspect-video bg-black rounded-xl overflow-hidden shadow-2xl border-2 border-kocak-red/50">
+            <button onclick="closeVideo()" class="absolute top-4 right-4 z-10 bg-kocak-red/80 hover:bg-kocak-red text-white p-2 rounded-full transition-colors backdrop-blur-md">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <!-- Iframe for Youtube/Drive Embed -->
+            <iframe id="video-frame" class="w-full h-full" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>
+    </div>
+
+    <!-- Text Modal Full Screen -->
+    <div id="text-modal-backdrop" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 hidden opacity-0 transition-opacity duration-300">
+        <div id="text-modal-content" class="bg-kocak-bg w-full h-full p-8 md:p-16 relative transform scale-95 transition-transform duration-300 shadow-2xl flex flex-col justify-center items-center text-center">
+            <!-- Tombol Close Modal -->
+            <button onclick="closeTextModal()" class="absolute top-6 right-6 md:top-10 md:right-10 z-10 bg-kocak-red text-white p-3 rounded-full hover:bg-kocak-teal transition-colors shadow-lg">
+                <i data-lucide="x" class="w-8 h-8"></i>
+            </button>
+            
+            <!-- Konten Dalam Modal -->
+            <div class="max-w-4xl w-full max-h-screen overflow-y-auto hide-scrollbar pb-10">
+                <h2 id="text-modal-title" class="font-display text-5xl md:text-6xl text-kocak-red mb-8 drop-shadow-sm"></h2>
+                <div id="text-modal-body" class="font-body text-xl leading-relaxed text-gray-800 font-medium space-y-6"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+// --- FUNGSI COUNTDOWN SCREENING ---
+function startCountdown() {
+    // Atur tanggal target: 06 November 2026, 00:00:00 WIB
+    const targetDate = new Date("November 06, 2026 00:00:00").getTime();
+
+    // Jalankan setiap 1 detik
+    const interval = setInterval(function() {
+        const now = new Date().getTime();
+        const distance = targetDate - now;
+
+        // Kalkulasi waktu khusus untuk hari
+        const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+
+        // Jika waktu belum habis, tampilkan angkanya
+        if (distance > 0) {
+            document.getElementById("cd-hari-temu3").innerText = days.toString().padStart(2, '0');
+        } else {
+            // Jika waktu sudah lewat (Hari H)
+            clearInterval(interval);
+            document.getElementById("countdown-temu3").style.display = "none";
+            document.getElementById("teks-temu3").innerHTML = "HARI INI!<br>TEMU KOCAK #3 👋";
+        }
+    }, 1000);
+}
+
+let FILM_DATA = [];
+
+// --- DOM ELEMENTS ---
+const sections = {
+    pengenalan: document.getElementById('sec-pengenalan'),
+    screening: document.getElementById('sec-screening'),
+    koleksi: document.getElementById('sec-koleksi')
+};
+const tabs = {
+    pengenalan: document.getElementById('tab-pengenalan'),
+    screening: document.getElementById('tab-screening'),
+    koleksi: document.getElementById('tab-koleksi')
+};
+        const body = document.getElementById('main-body');
+        const navbar = document.getElementById('navbar');
+        const footer = document.getElementById('main-footer');
+
+// --- DATA TEKS MODAL ---
+const INFO_DATA = {
+    sejarah: {
+        title: "Sejarah KOCAK",
+        body: `
+            <p>KOCAK (KOnco Cinema AKrab) lahir dari keresahan pelajar film di Jogjakarta terhadap karya yang sering kali berhenti sebagai bagian dari proses belajar di sekolah. Karya film yang telah dibuat sering kali hanya dinikmati oleh para pembuatnya dan belum memiliki ruang yang cukup untuk dilihat serta diapresiasi oleh pelajar lainnya. Berangkat dari kebutuhan tersebut, KOCAK hadir sebagai wadah minat, bakat, dan pertemuan pelajar melalui kegiatan apresiasi karya serta pertukaran pengalaman dalam bidang perfilman.</p>
+            <p>KOCAK diinisiasi oleh divisi Community Forum Jogja-NETPAC Asian Film Festival-Yayasan Sinema Yogyakarta sebagai ruang jejaring antarpelajar di Jogjakarta. KOCAK dibangun untuk menjadi ruang yang dekat dengan kebutuhan dan pengalaman pelajar film—tempat untuk bertemu, berbagi, belajar, membangun relasi, dan membuka kesempatan untuk berkolaborasi.</p>
+            <p>Dalam perjalanannya, KOCAK ingin menghadirkan ruang yang terbuka bagi pelajar film di Jogjakarta untuk terus tumbuh dan berkarya bersama. Karena itu, KOCAK dibangun oleh pelajar dan ditujukan untuk pelajar Jogjakarta.</p>
+        `
+    },
+    tujuan: {
+        title: "Tujuan KOCAK",
+        body: `
+            <p><strong>KOCAK (KOnco Cinema AKrab)</strong> bertujuan menghadirkan ruang bagi pelajar film di Jogjakarta untuk mengapresiasi karya, belajar, bertemu, dan berjejaring dengan pelajar lainnya.</p>
+            <p>Dalam jangka panjang, Komunitas ini diharapkan dapat menjadi ruang yang mendorong pelajar untuk terus berkarya, berkembang, dan menciptakan karya bersama, sekaligus menjadi bagian dari proses lahirnya sineas-sineas baru di Jogjakarta.</p>
+        `
+    },
+    // TAMBAHAN BARU: VISI DAN MISI
+    visi: {
+        title: "Visi Kami",
+        body: `
+            <div class="text-center p-6 bg-kocak-teal/10 rounded-2xl border-2 border-kocak-teal mt-4">
+                <p class="font-display text-2xl md:text-3xl text-kocak-teal leading-relaxed">
+                    "MEWUJUDKAN EKOSISTEM PELAJAR FILM DI YOGYAKARTA YANG KOLABORATIF, APRESIATIF, DAN TERUS BERKEMBANG BERSAMA."
+                </p>
+            </div>
+        `
+    },
+    misi: {
+        title: "Misi Kami",
+        body: `
+            <ul class="list-disc list-inside space-y-4 font-bold text-gray-700 mt-2">
+                <li>Menjadi wadah kolaborasi antar pelajar film di Yogyakarta.</li>
+                <li>Menyelenggarakan ruang apresiasi karya melalui screening dan diskusi.</li>
+                <li>Memfasilitasi pembelajaran melalui workshop, bedah karya, dan kegiatan edukatif.</li>
+                <li>Membangun jejaring antara pelajar film, sekolah, komunitas, dan pelaku industri.</li>
+                <li>Mendorong pelajar untuk terus berkarya dan menghasilkan karya yang memiliki ruang untuk dipublikasikan.</li>
+            </ul>
+        `
+    },
+screening1: {
+        title: "KOCAK TEMU #1 <br> 11 September 2026",
+        body: `
+            <div class="space-y-8 text-left max-w-3xl mx-auto">
+                <div class="bg-white/50 p-6 rounded-2xl border-2 border-kocak-red/20">
+                    <p class="text-xl text-kocak-red mb-3 font-display">Apa aja yang kita lakuin?</p>
+                    <ul class="list-disc list-inside space-y-2 text-lg font-bold text-gray-700">
+                        <li>Pemutaran 3 Film Pendek Pelajar.</li>
+                        <li>Diskusi pasca pemutaran.</li>
+                        <li>Sesi QnA dengan Sutradara pelajar.</li>
+                    </ul>
+                </div>
+                
+<!-- Galeri Mini -->
+                <div>
+                    <h3 class="font-display text-2xl text-kocak-teal mb-4 text-center">Galeri Dokumentasi</h3>
+                    <!-- Ubah menjadi grid-cols-3 dan perkecil jarak (gap-2) untuk HP -->
+                    <div class="grid grid-cols-3 gap-2 md:gap-4">
+                        <img src="https://lh3.googleusercontent.com/d/1sVh9wlfA42daqopGynjUfpg5ZRZsxyXI" class="rounded-xl aspect-video object-cover shadow-md border-2 border-transparent hover:border-kocak-red transition-all cursor-pointer">
+                        <img src="https://lh3.googleusercontent.com/d/1jfwS0MFdDXhJET86MDgHdJZP28biwb03" class="rounded-xl aspect-video object-cover shadow-md border-2 border-transparent hover:border-kocak-red transition-all cursor-pointer">
+                        <img src="https://lh3.googleusercontent.com/d/1T-OulmQGWuGjOiLzXvWefSuSlIQVf7T1" class="rounded-xl aspect-video object-cover shadow-md border-2 border-transparent hover:border-kocak-red transition-all cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Tombol Drive -->
+                <div class="pt-6 flex justify-center">
+                    <a href="https://drive.google.com/drive/u/0/folders/1CsZQmRo13g56d0CYydRRF_hRTXtELUat" target="_blank" class="inline-flex items-center px-8 py-4 rounded-xl font-display text-xl transition-all bg-kocak-red text-white hover:bg-[#a64733] shadow-lg hover:shadow-xl hover:-translate-y-1">
+                        <i data-lucide="external-link" class="w-6 h-6 mr-3"></i>
+                        Lihat Semua Foto di Drive
+                    </a>
+                </div>
+            </div>
+        `
+    },
+screening2: {
+        title: "TEMU KOCAK #2 <br> 18 September 2026",
+        body: `
+            <div class="space-y-8 text-left max-w-3xl mx-auto">
+                <div class="bg-white/50 p-6 rounded-2xl border-2 border-kocak-red/20">
+                    <p class="text-xl text-kocak-red mb-3 font-display">Apa aja yang kita lakuin?</p>
+                    <ul class="list-disc list-inside space-y-2 text-lg font-bold text-gray-700">
+                        Rangkaian acara meliputi pemutaran 4 film pendek pelajar, dilanjutkan dengan diskusi interaktif, serta ditutup dengan sesi tanya jawab (QnA) eksklusif bersama keempat sutradara.
+                    </ul>
+                </div>
+                
+<!-- Galeri Mini -->
+                <div>
+                    <h3 class="font-display text-2xl text-kocak-teal mb-4 text-center">Galeri Dokumentasi</h3>
+                    <!-- Ubah menjadi grid-cols-3 dan perkecil jarak (gap-2) untuk HP -->
+                    <div class="grid grid-cols-3 gap-2 md:gap-4">
+                        <img src="https://lh3.googleusercontent.com/d/16aLi93vlQtViZfI1bjtrSrZg5HeE-19R" class="rounded-xl aspect-video object-cover shadow-md border-2 border-transparent hover:border-kocak-red transition-all cursor-pointer">
+                        <img src="https://lh3.googleusercontent.com/d/1alXzJ0pYacYtZpFX-4VPBmWipbcYPsLf" class="rounded-xl aspect-video object-cover shadow-md border-2 border-transparent hover:border-kocak-red transition-all cursor-pointer">
+                        <img src="https://lh3.googleusercontent.com/d/13mUss9_0u6Qz4o-YWkgKTq1i0g5ZpyHm" class="rounded-xl aspect-video object-cover shadow-md border-2 border-transparent hover:border-kocak-red transition-all cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Tombol Drive -->
+                <div class="pt-6 flex justify-center">
+                    <a href="https://drive.google.com/drive/u/0/folders/1wozSebZAbBJ9iIpIh1jviFlYMYz_g62z" target="_blank" class="inline-flex items-center px-8 py-4 rounded-xl font-display text-xl transition-all bg-kocak-red text-white hover:bg-[#a64733] shadow-lg hover:shadow-xl hover:-translate-y-1">
+                        <i data-lucide="external-link" class="w-6 h-6 mr-3"></i>
+                        Lihat Semua Foto di Drive
+                    </a>
+                </div>
+            </div>
+        `
+    },
+};
+
+// --- FUNGSI MODAL TEKS ---
+function openTextModal(type) {
+    const data = type.startsWith('doc:') ? docModal(type.slice(4)) : INFO_DATA[type];
+    if (!data) return;
+
+    document.getElementById('text-modal-title').innerHTML = data.title;
+    document.getElementById('text-modal-body').innerHTML = data.body;
+    
+    const backdrop = document.getElementById('text-modal-backdrop');
+    const content = document.getElementById('text-modal-content');
+    
+    backdrop.classList.remove('hidden');
+    // Re-render icon lucide jika ada icon di dalam modal
+    lucide.createIcons(); 
+    
+    setTimeout(() => {
+        backdrop.classList.remove('opacity-0');
+        content.classList.remove('scale-95');
+    }, 10);
+}
+
+function closeTextModal() {
+    const backdrop = document.getElementById('text-modal-backdrop');
+    const content = document.getElementById('text-modal-content');
+    
+    backdrop.classList.add('opacity-0');
+    content.classList.add('scale-95');
+    
+    setTimeout(() => {
+        backdrop.classList.add('hidden');
+    }, 300);
+}
+
+// --- DOKUMENTASI DINAMIS (data dari KS.docs(), dikelola di Admin) ---
+function renderDocs() {
+    document.getElementById('docs-dynamic').innerHTML = KS.docs().map(d => `
+        <div onclick="openTextModal('doc:${d.id}')" class="group relative aspect-video rounded-3xl overflow-hidden shadow-xl border-4 border-kocak-red cursor-pointer">
+            <img src="${KS.esc(KS.img(d.cover))}" alt="${KS.esc(d.judul)}" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500">
+            <div class="absolute inset-0 bg-gradient-to-t from-kocak-dark/90 via-kocak-dark/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-5">
+                <div>
+                    <span class="bg-kocak-teal text-white text-xs font-bold px-2 py-1 rounded-md mb-2 inline-block">${KS.esc(d.tanggal)}</span>
+                    <h3 class="text-white font-display text-xl leading-tight">${KS.esc(d.judul)}</h3>
+                </div>
+            </div>
+        </div>`).join('');
+}
+function docModal(id) {
+    const d = KS.docs().find(x => String(x.id) === id); if (!d) return null; const e = KS.esc;
+    return { title: `${e(d.judul)} <br> ${e(d.tanggal)}`, body: `
+        <div class="space-y-8 text-left max-w-3xl mx-auto">
+            <div class="bg-white/50 p-6 rounded-2xl border-2 border-kocak-red/20">
+                <p class="text-xl text-kocak-red mb-3 font-display">Cuplikan</p>
+                <p class="text-lg font-bold text-gray-700 whitespace-pre-line">${e(d.ringkasan)}</p>
+            </div>
+            ${(d.galeri || []).length ? `<div><h3 class="font-display text-2xl text-kocak-teal mb-4 text-center">Galeri Dokumentasi</h3>
+                <div class="grid grid-cols-3 gap-2 md:gap-4">${d.galeri.map(g => `<img src="${e(KS.img(g))}" class="rounded-xl aspect-video object-cover shadow-md border-2 border-transparent hover:border-kocak-red transition-all">`).join('')}</div></div>` : ''}
+            ${d.link ? `<div class="pt-6 flex justify-center"><a href="${e(d.link)}" target="_blank" rel="noopener" class="inline-flex items-center px-8 py-4 rounded-xl font-display text-xl transition-all bg-kocak-red text-white hover:bg-[#a64733] shadow-lg hover:shadow-xl hover:-translate-y-1"><i data-lucide="external-link" class="w-6 h-6 mr-3"></i>Buka Link Dokumentasi</a></div>` : ''}
+        </div>` };
+}
+
+// --- INITIALIZATION ---
+        function init() {
+            FILM_DATA = KS.films().filter(f => f.status !== 'draft').map(f => ({...f, id: Number(f.id), poster: KS.img(f.poster), trailerUrl: KS.vid(f.trailerUrl, 1), videoUrl: KS.vid(f.videoUrl), crew: f.crew || []}));
+            renderKoleksi();
+            renderDocs();
+            startCountdown();
+            lucide.createIcons();
+        }
+
+function switchTab(tabId) {
+            // Sembunyikan semua section
+            Object.values(sections).forEach(sec => sec.classList.add('hidden'));
+            
+            // Reset gaya tombol (kembali menjadi abu-abu/merah)
+            Object.values(tabs).forEach(tab => {
+                tab.className = "nav-btn flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto py-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-md font-bold transition-colors text-kocak-red hover:bg-kocak-red/10";
+            });
+
+            // Tampilkan section yang dipilih
+            sections[tabId].classList.remove('hidden');
+            
+            // Atur gaya tombol yang aktif (menjadi warna teal/hijau)
+            tabs[tabId].className = "nav-btn flex flex-col sm:flex-row items-center justify-center w-full sm:w-auto py-2 sm:px-3 sm:py-2 rounded-xl sm:rounded-md font-bold transition-colors bg-kocak-teal text-white";
+
+            // Penyesuaian tema untuk halaman 'Koleksi' (Netflix vibe / Mode Gelap)
+            const navMenu = document.getElementById('nav-menu'); // Elemen menu bawah
+
+            if (tabId === 'koleksi') {
+                body.classList.remove('bg-kocak-bg', 'text-gray-800');
+                body.classList.add('bg-kocak-dark', 'text-kocak-bg');
+                
+                navbar.classList.remove('bg-kocak-bg');
+                navbar.classList.add('bg-kocak-dark');
+                
+                navMenu.classList.remove('bg-kocak-bg');
+                navMenu.classList.add('bg-kocak-dark');
+
+                footer.classList.remove('bg-kocak-bg', 'text-kocak-red', 'border-kocak-red/20');
+                footer.classList.add('bg-kocak-darkBg', 'text-gray-400', 'border-white/10');
+            } else {
+                body.classList.remove('bg-kocak-dark', 'text-kocak-bg');
+                body.classList.add('bg-kocak-bg', 'text-gray-800');
+
+                navbar.classList.remove('bg-kocak-dark');
+                navbar.classList.add('bg-kocak-bg');
+                
+                navMenu.classList.remove('bg-kocak-dark');
+                navMenu.classList.add('bg-kocak-bg');
+
+                footer.classList.remove('bg-kocak-darkBg', 'text-gray-400', 'border-white/10');
+                footer.classList.add('bg-kocak-bg', 'text-kocak-red', 'border-kocak-red/20');
+            }
+        }
+
+        function renderKoleksi() {
+            const featuredFilm = FILM_DATA.find(f => f.featured) || FILM_DATA[0];
+            if (!featuredFilm) {
+                document.getElementById('hero-film').innerHTML = '<div class="h-full flex items-center justify-center font-display text-3xl text-kocak-teal">Belum ada film.</div>';
+                ['carousel-terbaru','carousel-drama'].forEach(i => document.getElementById(i).innerHTML = '');
+                return;
+            }
+            
+            // Render Hero
+            document.getElementById('hero-film').innerHTML = `
+                <div class="absolute inset-0">
+                    <img src="${featuredFilm.poster}" alt="${featuredFilm.judul}" class="w-full h-full object-cover opacity-60" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-kocak-dark via-kocak-dark/40 to-transparent"></div>
+                    <div class="absolute inset-0 bg-gradient-to-r from-kocak-dark via-kocak-dark/60 to-transparent"></div>
+                </div>
+                <div class="absolute bottom-0 left-0 w-full p-8 md:p-16 max-w-4xl">
+                    <span class="text-kocak-teal font-bold tracking-widest uppercase mb-2 block drop-shadow-md">Film Sorotan KOCAK</span>
+                    <h1 class="font-display text-5xl md:text-8xl text-white drop-shadow-lg mb-4 leading-none">${featuredFilm.judul}</h1>
+                    <p class="text-gray-300 font-body text-lg md:text-xl line-clamp-3 mb-6 max-w-2xl drop-shadow-md">${featuredFilm.sinopsis}</p>
+                    <button onclick='openModal(${featuredFilm.id})' class="bg-kocak-red hover:bg-[#a64733] text-white font-bold py-3 px-6 rounded-lg flex items-center transition-colors shadow-lg">
+                        <i data-lucide="info" class="w-5 h-5 mr-2"></i> Detail Film
+                    </button>
+                </div>
+            `;
+
+            // Render Carousels
+            const renderCard = (film, subtitle) => `
+                <div onclick='openModal(${film.id})' class="flex-none w-48 md:w-64 cursor-pointer group">
+                    <div class="relative aspect-[2/3] rounded-xl overflow-hidden shadow-xl border-2 border-transparent group-hover:border-kocak-red transition-all duration-300 transform group-hover:scale-105">
+                        <img src="${film.poster}" alt="${film.judul}" class="w-full h-full object-cover"/>
+                        <div class="absolute inset-0 bg-gradient-to-t from-kocak-red/90 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
+                            <span class="text-white font-bold text-sm truncate">${subtitle}</span>
+                            <h3 class="text-white font-display text-xl leading-tight truncate">${film.judul}</h3>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('carousel-terbaru').innerHTML = FILM_DATA.map(f => renderCard(f, f.sekolah)).join('');
+            document.getElementById('carousel-drama').innerHTML = FILM_DATA.filter(f => (f.genre || "").includes("Drama")).map(f => renderCard(f, f.sutradara)).join('');
+        }
+
+function openModal(filmId) {
+            const film = FILM_DATA.find(f => f.id === filmId);
+            if(!film) return;
+
+            const posterEl = document.getElementById('modal-poster');
+            const trailerEl = document.getElementById('modal-trailer');
+
+            // Set Data Teks
+            document.getElementById('modal-title').innerText = film.judul;
+            document.getElementById('modal-genre').innerText = [film.genre, film.tahun, film.durasi].filter(Boolean).join(' • ');
+            document.getElementById('modal-sekolah').innerText = film.sekolah;
+            document.getElementById('modal-sinopsis').innerText = film.sinopsis;
+            document.getElementById('modal-sutradara').innerText = film.sutradara;
+            document.getElementById('modal-talent').innerText = film.talent || 'Belum ada data talent';
+            document.getElementById('modal-crew').innerHTML = film.crew.map(c => `<li class="flex items-start"><div class="w-1.5 h-1.5 bg-kocak-red rounded-full mr-2 mt-2 flex-shrink-0"></div><span class="text-sm">${c}</span></li>`).join('');
+            
+            // Logika Media (Video Trailer vs Poster)
+            if (film.trailerUrl) {
+                // Jika ada trailer, sembunyikan poster dan tampilkan iframe video
+                posterEl.classList.add('hidden');
+                trailerEl.classList.remove('hidden');
+                trailerEl.src = film.trailerUrl;
+            } else {
+                // Jika tidak ada trailer, tampilkan poster
+                trailerEl.classList.add('hidden');
+                trailerEl.src = ""; // Matikan video jika sebelumnya ada
+                posterEl.classList.remove('hidden');
+                posterEl.src = film.poster;
+            }
+            
+            // Set up Play Button Action
+            const btnTonton = document.getElementById('btn-tonton');
+            btnTonton.onclick = () => {
+                closeModal(); // Tutup modal detail
+                setTimeout(() => playVideo(film.videoUrl), 300); 
+            };
+            
+            // Set up Share Button
+            const btnShare = document.getElementById('btn-share');
+            btnShare.onclick = () => shareFilmToSosmed(filmId);
+
+            const backdrop = document.getElementById('modal-backdrop');
+            const content = document.getElementById('modal-content');
+            backdrop.classList.remove('hidden');
+            
+            setTimeout(() => {
+                backdrop.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+
+            // Logika Media (Video Trailer vs Poster)
+            const shieldEl = document.getElementById('trailer-shield'); // Panggil elemen tameng
+
+            if (film.trailerUrl) {
+                // Jika ada trailer, sembunyikan poster dan tampilkan iframe video
+                posterEl.classList.add('hidden');
+                trailerEl.classList.remove('hidden');
+                shieldEl.classList.remove('hidden'); // Aktifkan tameng
+                trailerEl.src = film.trailerUrl;
+            } else {
+                // Jika tidak ada trailer, tampilkan poster
+                trailerEl.classList.add('hidden');
+                shieldEl.classList.add('hidden'); // Sembunyikan tameng
+                trailerEl.src = ""; // Matikan video jika sebelumnya ada
+                posterEl.classList.remove('hidden');
+                posterEl.src = film.poster;
+            }
+        }
+
+function closeModal() {
+            const backdrop = document.getElementById('modal-backdrop');
+            const content = document.getElementById('modal-content');
+            const trailerEl = document.getElementById('modal-trailer'); // Elemen video
+            
+            backdrop.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            
+            setTimeout(() => {
+                backdrop.classList.add('hidden');
+                // Hentikan video yang diputar di modal saat ditutup
+                trailerEl.src = ""; 
+            }, 300);
+        }
+
+        function playVideo(url) {
+            const videoBackdrop = document.getElementById('video-backdrop');
+            const iframe = document.getElementById('video-frame');
+            
+            iframe.src = url;
+            videoBackdrop.classList.remove('hidden');
+            
+            setTimeout(() => {
+                videoBackdrop.classList.remove('opacity-0');
+            }, 10);
+        }
+
+        function closeVideo() {
+            const videoBackdrop = document.getElementById('video-backdrop');
+            const iframe = document.getElementById('video-frame');
+            
+            videoBackdrop.classList.add('opacity-0');
+            
+            setTimeout(() => {
+                videoBackdrop.classList.add('hidden');
+                iframe.src = ""; // Matikan video dengan mengosongkan source iframe
+            }, 300);
+        }
+
+        // --- FUNGSI SHARE KE SOSMED ---
+async function shareFilmToSosmed(filmId) {
+    const film = FILM_DATA.find(f => f.id === filmId);
+    if (!film) return;
+
+    // 1. Ubah icon share jadi loading (opsional tapi bagus untuk UX)
+    const btnShare = document.getElementById('btn-share');
+    btnShare.innerHTML = '<i data-lucide="loader-2" class="w-6 h-6 animate-spin"></i>';
+    lucide.createIcons();
+
+    // 2. Isi data ke template rahasia
+    document.getElementById('share-poster').src = film.poster;
+    document.getElementById('share-title').innerText = film.judul;
+
+    const shareElement = document.getElementById('share-template');
+
+    try {
+        // 3. Render HTML jadi Canvas (useCORS penting agar gambar Unsplash/luar bisa dirender)
+        const canvas = await html2canvas(shareElement, { 
+            scale: 1.5, 
+            useCORS: true,
+            backgroundColor: '#f5f1e7' // Warna kocak-bg
+        });
+
+        // 4. Ubah Canvas jadi File Gambar
+        canvas.toBlob(async (blob) => {
+            const fileName = `${film.judul.replace(/\s+/g, '_')}_KOCAK.png`;
+            const file = new File([blob], fileName, { type: 'image/png' });
+
+            // 5. Panggil fitur Share bawaan HP
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                    title: `Tonton ${film.judul}`,
+                    text: `Cek film dari ${film.sekolah} ini di koleksi KOCAK! 🎬✨`,
+                    files: [file]
+                });
+            } else {
+                // Fallback: Jika dibuka di PC lama yang tidak support Web Share, otomatis download gambarnya
+                const link = document.createElement('a');
+                link.download = fileName;
+                link.href = canvas.toDataURL();
+                link.click();
+            }
+            
+            // Kembalikan icon share
+            btnShare.innerHTML = '<i data-lucide="share-2" class="w-6 h-6"></i>';
+            lucide.createIcons();
+        }, 'image/png');
+
+    } catch (error) {
+        console.error("Gagal membuat gambar share:", error);
+        alert("Maaf, terjadi kesalahan saat menyiapkan gambar untuk dibagikan.");
+        btnShare.innerHTML = '<i data-lucide="share-2" class="w-6 h-6"></i>';
+        lucide.createIcons();
+    }
+}
+
+        // Run Initialization
+        window.addEventListener('DOMContentLoaded', () => KS.ready.then(init));
+    </script>
+</body>
+</html>
