@@ -42,9 +42,9 @@ module.exports = async (req, res) => {
     if (a === 'data') {                       // publik = film non-draft, dokumentasi, konfigurasi form
       const adm = req.query.admin && authed(req);   // admin = + semua film, pendaftar, presensi
       if (req.query.admin && !adm) return res.status(401).json({ error: 'Sesi tidak valid' });
-      let [films, docs, cfg] = await Promise.all([jget('kocak:films'), jget('kocak:docs'), jget('kocak:cfg')]);
+      let [films, docs, cfg, meta] = await Promise.all([jget('kocak:films'), jget('kocak:docs'), jget('kocak:cfg'), jget('kocak:meta')]);
       if (!adm && films) films = films.filter(f => f.status !== 'draft');
-      const out = { films, docs, cfg };
+      const out = { films, docs, cfg, meta };
       if (adm) [out.users, out.att] = await Promise.all([hall('kocak:users'), hall('kocak:att')]);
       return res.json(out);
     }
@@ -59,6 +59,8 @@ module.exports = async (req, res) => {
 
     if (a === 'register') {                   // publik, tapi divalidasi terhadap konfigurasi form
       if (!(await limit(req, 'reg', 20, 3600))) return res.status(429).json({ error: 'Terlalu banyak pendaftaran dari jaringan ini' });
+      const meta = (await jget('kocak:meta')) || {};
+      if (meta.tutup) return res.status(403).json({ error: meta.pesanTutup || 'Pendaftaran sudah ditutup' });
       const cfg = (await jget('kocak:cfg')) || DEFAULT_FIELDS, d = b.data || {}, u = {};
       for (const f of cfg) {
         if (f.type === 'section') continue;
@@ -73,11 +75,25 @@ module.exports = async (req, res) => {
       return res.status(500).json({ error: 'Gagal membuat kode unik' });
     }
 
+    if (a === 'lookup') {                     // ambil kembali tiket: SEMUA field verifikasi harus cocok
+      if (!(await limit(req, 'lk', 15, 3600))) return res.status(429).json({ error: 'Terlalu banyak percobaan, coba lagi nanti' });
+      const meta = (await jget('kocak:meta')) || {}, d = b.data || {};
+      const ks = String(meta.lookup ?? 'telepon,nama').split(',').map(s => s.trim()).filter(Boolean);
+      if (!ks.length) return res.status(404).json({ error: 'Fitur ini tidak aktif' });
+      const norm = v => { let s = String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, ''); if (/^\d{8,}$/.test(s)) s = s.replace(/^(62|0)/, ''); return s; };
+      if (ks.some(k => !norm(d[k]))) return res.status(400).json({ error: 'Lengkapi semua isian' });
+      const all = await hall('kocak:users');
+      const tickets = Object.entries(all).filter(([, u]) => ks.every(k => norm(u[k]) === norm(d[k]))).slice(0, 5)
+        .map(([code, u]) => ({ code, nama: u.nama || '', status: u._status || 'pending' }));
+      return res.json({ tickets });
+    }
+
     if (a === 'save') {                       // khusus admin
       if (!authed(req)) return res.status(401).json({ error: 'Sesi habis' });
       const w = [];
       for (const k of ['films', 'docs']) if (Array.isArray(b[k])) w.push(redis('SET', 'kocak:' + k, JSON.stringify(b[k])));
       if ('cfg' in b) w.push(b.cfg ? redis('SET', 'kocak:cfg', JSON.stringify(b.cfg)) : redis('DEL', 'kocak:cfg'));
+      if ('meta' in b) w.push(b.meta ? redis('SET', 'kocak:meta', JSON.stringify(b.meta)) : redis('DEL', 'kocak:meta'));
       for (const h of ['users', 'att']) if (b[h]) {
         for (const [c, v] of Object.entries(b[h].set || {})) w.push(redis('HSET', 'kocak:' + h, c, JSON.stringify(v)));
         for (const c of b[h].del || []) w.push(redis('HDEL', 'kocak:' + h, c));

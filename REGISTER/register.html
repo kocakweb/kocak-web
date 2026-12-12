@@ -88,19 +88,22 @@
         <!-- Header Informasi Acara -->
         <div class="bg-white rounded-3xl overflow-hidden shadow-lg border-t-[12px] border-kocak-red form-card animate-slideUp">
             <div class="p-8 sm:p-10">
-                <h1 class="font-display text-4xl sm:text-5xl text-kocak-dark mb-6 leading-tight">PENDAFTARAN TEMU KOCAK #2</h1>
+                <h1 id="m-judul" class="font-display text-4xl sm:text-5xl text-kocak-dark mb-6 leading-tight">PENDAFTARAN TEMU KOCAK #2</h1>
                 
                 <div class="space-y-4 text-gray-700 font-medium leading-relaxed">
-                    <p>
+                    <div id="m-deskripsi" class="space-y-4">
+<p>
                         <strong class="text-kocak-red">KOCAK (KOnco Cinema AKrab)</strong> adalah bidang kerja perfilman antarpelajar dibuat untuk calon sineas yang masih duduk di bangku SMP, SMA/SMK/MA-sederajat di Daerah Istimewa Yogyakarta. KOCAK mengajak mengapresiasi karya sinema pelajar yang "dianggurin sayang", sehingga film-film ini bertemu dengan penontonnya.
                     </p>
                     <p>
                         <strong>Temu KOCAK</strong> merupakan acara yang di inisiasi oleh Community Forum JAFF berupa screening film karya pelajar SMP, SMA/SMK/MA-sederajat di Daerah Istimewa Yogyakarta, workshop, games, dan lain sebagainya. Dengan adanya acara ini dapat mempertemukan antar pelajar untuk saling mengenal dan menjadi tempat berjejaring satu sama lain.
                     </p>
                     
-                    <div class="bg-kocak-bg p-5 rounded-2xl border-2 border-kocak-teal/30 my-6">
+                    </div>
+
+<div class="bg-kocak-bg p-5 rounded-2xl border-2 border-kocak-teal/30 my-6">
                         <p class="font-bold text-lg mb-2 text-kocak-teal font-display tracking-wide">Detail Acara:</p>
-                        <ul class="space-y-2">
+                        <ul id="m-detail" class="space-y-2">
                             <li class="flex"><i data-lucide="calendar" class="w-5 h-5 mr-3 text-kocak-red shrink-0"></i> Tanggal: 18 September 2026</li>
                             <li class="flex"><i data-lucide="clock" class="w-5 h-5 mr-3 text-kocak-red shrink-0"></i> Waktu: 18.30 s.d. 21.00</li>
                             <li class="flex"><i data-lucide="map-pin" class="w-5 h-5 mr-3 text-kocak-red shrink-0"></i> 
@@ -115,12 +118,12 @@
                         </ul>
                     </div>
 
-                    <p class="text-sm border-l-4 border-kocak-red pl-3 py-1 bg-red-50 rounded-r-lg">
+                    <p id="m-note" class="text-sm border-l-4 border-kocak-red pl-3 py-1 bg-red-50 rounded-r-lg">
                         <strong>Note:</strong><br>
                         1. Tidak boleh memasuki ruangan lain selain ruang screening.
                     </p>
 
-                    <p class="mt-6 pt-4 border-t border-gray-200">
+                    <p id="m-hub" class="mt-6 pt-4 border-t border-gray-200">
                         <strong>NARAHUBUNG</strong><br>
                         Finda (+62 85-8635-2398)
                     </p>
@@ -132,13 +135,29 @@
             </div>
         </div>
 
+        <div id="m-closed" style="display:none" class="bg-white rounded-3xl p-8 shadow-lg border-l-4 border-kocak-red text-center font-display text-2xl text-kocak-dark"></div>
+
+        <!-- Ambil kembali tiket (jika lupa screenshot) -->
+        <div id="lookup-card" class="bg-white rounded-3xl p-6 shadow-lg border-l-4 border-kocak-teal animate-slideUp">
+            <button type="button" id="lk-toggle" class="w-full flex items-center justify-between font-display text-xl text-kocak-teal text-left">
+                <span class="flex items-center"><i data-lucide="ticket" class="w-5 h-5 mr-2 shrink-0"></i> Sudah daftar? Ambil kembali tiket kamu</span>
+                <i data-lucide="chevron-down" class="w-5 h-5 shrink-0"></i>
+            </button>
+            <form id="lk-form" class="hidden mt-4 space-y-3">
+                <p class="text-sm text-gray-500 font-medium">Isi data yang sama persis seperti saat mendaftar.</p>
+                <div id="lk-inputs" class="space-y-3"></div>
+                <button class="bg-kocak-teal hover:bg-[#5a9a88] text-white font-bold py-2 px-6 rounded-xl shadow-md transition-colors">Cari Tiket</button>
+                <div id="lk-result" class="space-y-4"></div>
+            </form>
+        </div>
+
         <form id="registerForm" class="space-y-6">
             
             <!-- Field dinamis: dirender dari konfigurasi (Admin > Form Register) -->
             <div id="dyn-fields" class="space-y-6"></div>
 
             <div class="bg-white rounded-3xl p-8 shadow-lg border-l-4 border-transparent form-card animate-slideUp" style="animation-delay: 0.7s;">
-                <label class="block font-display text-xl text-kocak-dark mb-4">Saya sepakat dengan note acara <span class="text-red-500">*</span></label>
+                <label class="block font-display text-xl text-kocak-dark mb-4"><span id="m-setuju">Saya sepakat dengan note acara</span> <span class="text-red-500">*</span></label>
                 
                 <label class="flex items-center cursor-pointer group w-fit">
                     <div class="relative flex items-center justify-center w-6 h-6 mr-3">
@@ -156,7 +175,7 @@
                     Kosongkan formulir
                 </button>
                 <button type="submit" class="bg-kocak-red hover:bg-[#a64733] text-white font-display text-xl py-3 px-8 rounded-xl shadow-[0_4px_0_#8c3b28] hover:shadow-[0_2px_0_#8c3b28] hover:translate-y-[2px] transition-all flex items-center">
-                    <i data-lucide="send" class="w-5 h-5 mr-2"></i> Kirim
+                    <i data-lucide="send" class="w-5 h-5 mr-2"></i> <span id="m-kirim">Kirim</span>
                 </button>
             </div>
         </form>
@@ -172,8 +191,8 @@
                 <i data-lucide="check-circle" class="w-10 h-10 text-green-500"></i>
             </div>
             
-            <h2 class="font-display text-4xl text-kocak-dark mb-2">Pendaftaran Berhasil!</h2>
-            <p class="text-gray-600 font-medium text-lg mb-8">Terima kasih telah mendaftar Temu KOCAK #2. Sampai jumpa di lokasi!</p>
+            <h2 id="m-sukses-j" class="font-display text-4xl text-kocak-dark mb-2">Pendaftaran Berhasil!</h2>
+            <p id="m-sukses-p" class="text-gray-600 font-medium text-lg mb-8">Terima kasih telah mendaftar Temu KOCAK #2. Sampai jumpa di lokasi!</p>
             
             <div class="bg-kocak-bg border-2 border-dashed border-kocak-red rounded-2xl p-6 mb-6 flex flex-col items-center">
                 <p class="text-sm font-bold text-kocak-red mb-4 uppercase tracking-widest">Tiket & Kode Registrasi Ulang</p>
@@ -189,11 +208,14 @@
             </div>
 
             <p class="text-sm text-gray-500 font-medium max-w-md mx-auto mb-8">
-                * Simpan atau screenshot halaman ini. Tunjukkan <strong>QR Code</strong> atau kode unik di atas kepada panitia saat registrasi ulang di lokasi acara.
+                * Simpan atau screenshot halaman ini (lupa? tiket bisa diambil lagi lewat menu "Sudah daftar?" di halaman pendaftaran). Tunjukkan <strong>QR Code</strong> atau kode unik di atas kepada panitia saat registrasi ulang di lokasi acara.
             </p>
 
             <button onclick="copyCode()" id="copy-btn" class="bg-kocak-teal hover:bg-[#5a9a88] text-white font-bold py-3 px-8 rounded-xl shadow-lg transition-all flex items-center justify-center mx-auto w-full sm:w-auto">
                 <i data-lucide="copy" class="w-5 h-5 mr-2"></i> Salin Kode Teks
+            </button>
+            <button onclick="downloadQR()" class="bg-kocak-red hover:bg-[#a64733] text-white font-bold py-3 px-8 rounded-xl shadow-lg transition-all flex items-center justify-center mx-auto mt-3">
+                <i data-lucide="download" class="w-5 h-5 mr-2"></i> Unduh QR (PNG)
             </button>
         </div>
     </main>
@@ -216,6 +238,7 @@
                 <label class="relative flex items-center cursor-pointer"><input type="radio" name="${f.k}" value="Lainnya" class="peer sr-only" ${req}>
                 <div class="flex items-center w-full p-3 rounded-xl border-2 border-gray-200 hover:bg-gray-50 transition-colors">${dot}<span class="font-bold text-gray-700">Yang lain:</span>
                 <input type="text" name="${f.k}_lainnya" disabled placeholder="Sebutkan..." class="ml-3 flex-1 bg-transparent border-b-2 border-gray-300 focus:border-kocak-teal outline-none py-1 transition-colors disabled:opacity-50"></div></label>` : '') + '</div>';
+            if (f.type === 'checkbox') return '<div class="space-y-3">' + (f.options || []).map(o => `<label class="flex items-center cursor-pointer"><input type="checkbox" name="${f.k}" value="${e(o)}" class="w-5 h-5 mr-3 accent-[#cc5b43]"><span class="font-bold text-gray-700">${e(o)}</span></label>`).join('') + '</div>';
             return `<input type="${f.type || 'text'}" name="${f.k}" ${req} ${ph} class="${IN}">`;
         }
         function renderFields() {
@@ -244,8 +267,50 @@
                 o.disabled = !on; o.required = on; if (!on) o.value = '';
             });
         }
+        // --- PENGATURAN FORM (judul, deskripsi, lokasi, dll dari Admin > Form Register) ---
+        const G = id => document.getElementById(id), ES = KS.esc;
+        const md = s => ES(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+        function applyMeta() {
+            const m = KS.meta();
+            G('m-judul').textContent = m.judul;
+            G('m-deskripsi').innerHTML = (m.deskripsi || '').split(/\n\s*\n/).filter(p => p.trim()).map(p => `<p>${md(p.trim())}</p>`).join('');
+            const li = (i, x) => `<li class="flex"><i data-lucide="${i}" class="w-5 h-5 mr-3 text-kocak-red shrink-0"></i> ${x}</li>`;
+            G('m-detail').innerHTML = [
+                m.tanggal && li('calendar', 'Tanggal: ' + ES(m.tanggal)),
+                m.waktu && li('clock', 'Waktu: ' + ES(m.waktu)),
+                (m.lokasi || m.alamat) && li('map-pin', `<div>${m.lokasi ? 'Alamat Acara: ' + ES(m.lokasi) + '<br>' : ''}${m.alamat ? `<span class="text-sm font-normal text-gray-500">${ES(m.alamat)}</span><br>` : ''}${m.maps ? `<a href="${ES(m.maps)}" target="_blank" rel="noopener" class="text-kocak-teal hover:underline text-sm inline-flex items-center mt-1"><i data-lucide="external-link" class="w-3 h-3 mr-1"></i> Buka di Maps</a>` : ''}</div>`)
+            ].filter(Boolean).join('');
+            G('m-detail').parentElement.style.display = G('m-detail').innerHTML ? '' : 'none';
+            G('m-note').innerHTML = m.catatan ? '<strong>Note:</strong><br>' + md(m.catatan) : ''; G('m-note').style.display = m.catatan ? '' : 'none';
+            G('m-hub').innerHTML = m.narahubung ? '<strong>NARAHUBUNG</strong><br>' + md(m.narahubung) : ''; G('m-hub').style.display = m.narahubung ? '' : 'none';
+            const ag = G('m-setuju').closest('.bg-white'); G('m-setuju').textContent = m.persetujuan; ag.style.display = m.persetujuan ? '' : 'none'; ag.querySelector('input').required = !!m.persetujuan;
+            G('m-kirim').textContent = m.tombol || 'Kirim';
+            G('m-sukses-j').textContent = m.suksesJudul; G('m-sukses-p').textContent = m.suksesPesan;
+            G('m-closed').textContent = m.pesanTutup || 'Pendaftaran ditutup.'; G('m-closed').style.display = m.tutup ? '' : 'none'; F.style.display = m.tutup ? 'none' : '';
+            lucide.createIcons();
+        }
+        // --- AMBIL KEMBALI TIKET (verifikasi memakai field yang diatur admin, default: telepon + nama) ---
+        function renderLookup() {
+            const m = KS.meta(), cfg = KS.formConfig(), ks = (m.lookup || '').split(',').map(s => s.trim()).filter(Boolean);
+            G('lk-inputs').innerHTML = ks.map(k => `<div><label class="block text-sm font-bold text-gray-600 mb-1">${ES(cfg.find(f => f.k === k)?.label || k)}</label><input name="${ES(k)}" required class="${IN}"></div>`).join('');
+            G('lookup-card').style.display = ks.length ? '' : 'none';
+        }
+        G('lk-toggle').onclick = () => G('lk-form').classList.toggle('hidden');
+        G('lk-form').onsubmit = async ev => {
+            ev.preventDefault(); const out = G('lk-result'); out.innerHTML = '<p class="text-gray-500 font-medium">Mencari...</p>';
+            try {
+                const t = await KS.findTicket(Object.fromEntries(new FormData(ev.target)));
+                out.innerHTML = t.length ? t.map((x, i) => `<div class="bg-kocak-bg border-2 border-dashed border-kocak-red rounded-2xl p-5 flex flex-col items-center"><p class="font-bold text-gray-700">${ES(x.nama)}</p><p class="text-xs font-bold uppercase tracking-widest text-kocak-red mb-3">Status: ${ES(x.status)}</p><div class="bg-white p-3 rounded-xl shadow-sm mb-3"><canvas id="lkq${i}" class="block"></canvas></div><span class="font-display text-2xl tracking-widest bg-white px-4 py-2 rounded-xl shadow-sm select-all">${ES(x.code)}</span></div>`).join('')
+                    : '<p class="text-red-500 font-bold">Data tidak ditemukan. Pastikan isiannya sama persis dengan saat mendaftar.</p>';
+                t.forEach((x, i) => new QRious({ element: G('lkq' + i), value: x.code, size: 200, background: 'white', foreground: '#1a1816', level: 'H' }));
+            } catch (err) { out.innerHTML = `<p class="text-red-500 font-bold">${ES(err.message)}</p>`; }
+        };
+        function downloadQR() {
+            const a = document.createElement('a'); a.href = G('qr-code').toDataURL('image/png');
+            a.download = 'Tiket-' + G('unique-code').textContent + '.png'; a.click();
+        }
         F.addEventListener('change', syncFields);
-        KS.ready.then(renderFields);
+        KS.ready.then(() => { applyMeta(); renderFields(); renderLookup(); });
 
         // Logika Submit Form
         const form = document.getElementById('registerForm');

@@ -53,15 +53,33 @@ const DEFAULT_DOCS=[
 {id:1,judul:'KOCAK TEMU#1',tanggal:'11 September 2026',cover:'https://lh3.googleusercontent.com/d/1t5qRw1dV9eNUMqty45lk1jXxFa3QOxAk',ringkasan:'Pemutaran 3 Film Pendek Pelajar.\nDiskusi pasca pemutaran.\nSesi QnA dengan Sutradara pelajar.',galeri:['https://lh3.googleusercontent.com/d/1sVh9wlfA42daqopGynjUfpg5ZRZsxyXI','https://lh3.googleusercontent.com/d/1jfwS0MFdDXhJET86MDgHdJZP28biwb03','https://lh3.googleusercontent.com/d/1T-OulmQGWuGjOiLzXvWefSuSlIQVf7T1'],link:'https://drive.google.com/drive/u/0/folders/1CsZQmRo13g56d0CYydRRF_hRTXtELUat'},
 {id:2,judul:'KOCAK TEMU#2',tanggal:'18 September 2026',cover:'https://lh3.googleusercontent.com/d/1_KKzezqzMkYdCNvhba6SIwq-ogD0FT2E',ringkasan:'Rangkaian acara meliputi pemutaran 4 film pendek pelajar, dilanjutkan dengan diskusi interaktif, serta ditutup dengan sesi tanya jawab (QnA) eksklusif bersama keempat sutradara.',galeri:['https://lh3.googleusercontent.com/d/16aLi93vlQtViZfI1bjtrSrZg5HeE-19R','https://lh3.googleusercontent.com/d/1alXzJ0pYacYtZpFX-4VPBmWipbcYPsLf','https://lh3.googleusercontent.com/d/13mUss9_0u6Qz4o-YWkgKTq1i0g5ZpyHm'],link:'https://drive.google.com/drive/u/0/folders/1wozSebZAbBJ9iIpIh1jviFlYMYz_g62z'}
 ];
+const DEFAULT_META={
+ "judul": "PENDAFTARAN TEMU KOCAK #2",
+ "deskripsi": "**KOCAK (KOnco Cinema AKrab)** adalah bidang kerja perfilman antarpelajar dibuat untuk calon sineas yang masih duduk di bangku SMP, SMA/SMK/MA-sederajat di Daerah Istimewa Yogyakarta. KOCAK mengajak mengapresiasi karya sinema pelajar yang \"dianggurin sayang\", sehingga film-film ini bertemu dengan penontonnya.\n\n**Temu KOCAK** merupakan acara yang di inisiasi oleh Community Forum JAFF berupa screening film karya pelajar SMP, SMA/SMK/MA-sederajat di Daerah Istimewa Yogyakarta, workshop, games, dan lain sebagainya. Dengan adanya acara ini dapat mempertemukan antar pelajar untuk saling mengenal dan menjadi tempat berjejaring satu sama lain.",
+ "tanggal": "18 September 2026",
+ "waktu": "18.30 s.d. 21.00",
+ "lokasi": "BSM Rental Yogyakarta",
+ "alamat": "Jl. Sukonandi No.3, Semaki, Kec. Umbulharjo, Kota Yogyakarta, Daerah Istimewa Yogyakarta 55166",
+ "maps": "https://share.google/AnWC8FBaG2Vce4j8j",
+ "catatan": "1. Tidak boleh memasuki ruangan lain selain ruang screening.",
+ "narahubung": "Finda (+62 85-8635-2398)",
+ "persetujuan": "Saya sepakat dengan note acara",
+ "tombol": "Kirim",
+ "suksesJudul": "Pendaftaran Berhasil!",
+ "suksesPesan": "Terima kasih telah mendaftar Temu KOCAK #2. Sampai jumpa di lokasi!",
+ "lookup": "telepon,nama",
+ "tutup": false,
+ "pesanTutup": "Mohon maaf, pendaftaran sudah ditutup."
+};
 const API='/api/kocak';
 let token=sessionStorage.getItem('kocak_token')||'';
-const D={users:{},att:[],films:null,docs:null,cfg:null};
+const D={users:{},att:[],films:null,docs:null,cfg:null,meta:null};
 const call=async(a,body)=>{
  const r=await fetch(API+'?a='+a,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined});
  const j=await r.json().catch(()=>({}));
  if(r.status===401&&token){token='';sessionStorage.removeItem('kocak_token');if(a==='save')alert('Sesi habis, silakan login ulang.');location.reload()}
  if(!r.ok)throw new Error(j.error||r.status);return j};
-const load=async()=>{try{const j=await call('data'+(token?'&admin=1':''));D.films=j.films;D.docs=j.docs;D.cfg=j.cfg;
+const load=async()=>{try{const j=await call('data'+(token?'&admin=1':''));D.films=j.films;D.docs=j.docs;D.cfg=j.cfg;D.meta=j.meta;
  if(j.users){D.users=j.users;D.att=Object.values(j.att).sort((x,y)=>(y.ts||0)-(x.ts||0))}}catch(e){console.warn('API tidak terjangkau, memakai data bawaan:',e.message)}};
 const push=b=>call('save',b).catch(e=>alert('Gagal menyimpan ke server: '+e.message));
 const diff=(o,n)=>{const set={},del=[];for(const k in n)if(JSON.stringify(n[k])!==JSON.stringify(o[k]))set[k]=n[k];for(const k in o)if(!(k in n))del.push(k);return{set,del}};
@@ -84,6 +102,8 @@ saveAtt(a){const d=diff(byCode(D.att),byCode(a));D.att=a.slice();push({att:d})},
 formConfig:()=>D.cfg||DEFAULT_FORM,saveFormConfig(v){D.cfg=v||null;push({cfg:v||null})},
 films:()=>D.films||DEFAULT_FILMS,saveFilms(v){D.films=v;push({films:v})},
 docs:()=>D.docs||DEFAULT_DOCS,saveDocs(v){D.docs=v;push({docs:v})},
+meta:()=>({...DEFAULT_META,...(D.meta||{})}),saveMeta(v){D.meta=v;push({meta:v})},
+findTicket:async d=>(await call('lookup',{data:d})).tickets,
 register:async data=>(await call('register',{data})).code,
 async login(pw){try{const j=await call('login',{password:pw});token=j.token;sessionStorage.setItem('kocak_token',token);await load();return true}catch(e){return false}},
 isAuth:()=>!!token,
