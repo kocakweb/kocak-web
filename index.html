@@ -211,7 +211,7 @@
     
     <!-- Teks Ucapan -->
     <h3 id="teks-temu3" class="font-display text-base sm:text-lg lg:text-xl text-kocak-red drop-shadow-sm leading-snug">
-        Sampai Jumpa di<br>TEMU KOCAK #3 👋
+        Sampai Jumpa di<br>TEMU KOCAK #4 👋
     </h3>
     
 </div>
@@ -387,7 +387,7 @@
 // --- FUNGSI COUNTDOWN SCREENING ---
 function startCountdown() {
     // Atur tanggal target: 06 November 2026, 00:00:00 WIB
-    const targetDate = new Date("November 06, 2026 00:00:00").getTime();
+    const targetDate = new Date("Januari 06, 2027 00:00:00").getTime();
 
     // Jalankan setiap 1 detik
     const interval = setInterval(function() {
@@ -404,7 +404,7 @@ function startCountdown() {
             // Jika waktu sudah lewat (Hari H)
             clearInterval(interval);
             document.getElementById("countdown-temu3").style.display = "none";
-            document.getElementById("teks-temu3").innerHTML = "HARI INI!<br>TEMU KOCAK #3 👋";
+            document.getElementById("teks-temu3").innerHTML = "HARI INI!<br>TEMU KOCAK #4 👋";
         }
     }, 1000);
 }
