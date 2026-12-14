@@ -355,7 +355,11 @@
         }
 
         // Ambil data terbaru dari server dulu (pendaftar baru / check-in dari perangkat lain)
-        async function checkin(code) { await KS.refresh(); return saveToDB(code); }
+        async function checkin(code) {
+            code = String(code).trim().toUpperCase();
+            try { await KS.refresh(); } catch (e) {}
+            return saveToDB(code);
+        }
 
         // --- LOGIKA SCANNER QR ---
         // Flag agar tidak scan berulang kali dengan cepat
@@ -373,7 +377,9 @@
             lastScanTime = now;
 
             // Proses ke database
-            const result = await checkin(decodedText);
+            let result;
+            try { result = await checkin(decodedText); }
+            catch (e) { result = { success: false, message: 'Gagal memproses kode. Coba lagi.' }; }
             showStatus(result.success, result.message);
 
             // Bunyikan Beep (Opsional)
@@ -390,13 +396,16 @@
             "reader", 
             { 
                 fps: 10, 
-                qrbox: {width: 250, height: 250},
-                rememberLastUsedCamera: true
+                qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.75); return { width: s, height: s }; },
+                rememberLastUsedCamera: true,
+                formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+                experimentalFeatures: { useBarCodeDetectorIfSupported: true }
             }, 
             /* verbose= */ false
         );
-        // Scanner baru dinyalakan setelah login (dipanggil dari admin-panels.js)
+        // Kamera dinyalakan hanya saat tab Presensi tampil dan dimatikan saat pindah tab (dipanggil dari admin-panels.js)
         window.startScanner = () => { if (!window._scOn) { window._scOn = 1; html5QrcodeScanner.render(onScanSuccess, onScanFailure); } };
+        window.stopScanner = () => { if (window._scOn) { window._scOn = 0; html5QrcodeScanner.clear().catch(() => {}); } };
 
         // --- INPUT MANUAL ---
         document.getElementById('manual-form').addEventListener('submit', async function(e) {

@@ -365,7 +365,6 @@
             </button>
             <!-- Iframe for Youtube/Drive Embed -->
             <iframe id="video-frame" class="w-full h-full" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-            <video id="video-el" class="w-full h-full hidden bg-black" controls controlsList="nodownload noplaybackrate" disablePictureInPicture playsinline oncontextmenu="return false"></video>
         </div>
     </div>
 
@@ -725,11 +724,7 @@ function openModal(filmId) {
             const btnTonton = document.getElementById('btn-tonton');
             btnTonton.onclick = () => {
                 closeModal(); // Tutup modal detail
-                setTimeout(async () => {
-                    if (film.stream || film.r2) { // film hasil upload admin: minta token tayang sementara dari server
-                        try { const p = await KS.play(film.id); playVideo(p.video || p.src, !!p.video); } catch (e) { alert('Film belum bisa diputar: ' + e.message); }
-                    } else playVideo(film.videoUrl);
-                }, 300);
+                setTimeout(() => playVideo(film.videoUrl), 300);
             };
             
             // Set up Share Button
@@ -779,18 +774,11 @@ function closeModal() {
             }, 300);
         }
 
-        function playVideo(url, isFile) {
+        function playVideo(url) {
             const videoBackdrop = document.getElementById('video-backdrop');
             const iframe = document.getElementById('video-frame');
             
-            const vid = document.getElementById('video-el');
-            if (isFile) { // film hasil upload (R2): pemutar sendiri, link sementara
-                iframe.src = ''; iframe.classList.add('hidden');
-                vid.classList.remove('hidden'); vid.src = url; vid.play().catch(() => {});
-            } else {
-                vid.pause(); vid.removeAttribute('src'); vid.classList.add('hidden');
-                iframe.classList.remove('hidden'); iframe.src = url;
-            }
+            iframe.src = url;
             videoBackdrop.classList.remove('hidden');
             
             setTimeout(() => {
@@ -806,7 +794,7 @@ function closeModal() {
             
             setTimeout(() => {
                 videoBackdrop.classList.add('hidden');
-                iframe.src = ""; const v = document.getElementById('video-el'); v.pause(); v.removeAttribute('src'); v.load();
+                iframe.src = ""; // Matikan video dengan mengosongkan source iframe
             }, 300);
         }
 
